@@ -40,23 +40,32 @@
           }
           JS
         '';
+        buildPackages = with pkgs; [
+          emscripten
+          nodejs
+          gnumake
+          curl
+          cacert
+          (python3.withPackages (ps: [ ps.pefile ]))
+          importNpmLock.hooks.linkNodeModulesHook
+        ];
+        buildShellHook = ''
+          linkNodeModulesHook
+          ${checkNpmDeps} || exit 1
+        '';
       in {
         # Container builds don't need Ghidra, disassemblers, or native SDL tools.
         build = pkgs.mkShell {
           inherit npmDeps checkNpmDeps;
-          packages = with pkgs; [
-            emscripten
-            nodejs
-            gnumake
-            curl
-            cacert
-            (python3.withPackages (ps: [ ps.pefile ]))
-            importNpmLock.hooks.linkNodeModulesHook
-          ];
-          shellHook = ''
-            linkNodeModulesHook
-            ${checkNpmDeps} || exit 1
-          '';
+          packages = buildPackages;
+          shellHook = buildShellHook;
+        };
+
+        # CI: the container toolchain plus the native SDL port and www/ site.
+        ci = pkgs.mkShell {
+          inherit npmDeps checkNpmDeps;
+          packages = buildPackages ++ (with pkgs; [ SDL2 pkg-config pnpm ]);
+          shellHook = buildShellHook;
         };
 
         default = pkgs.mkShell {

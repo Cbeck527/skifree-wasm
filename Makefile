@@ -69,12 +69,14 @@ test: all world-test
 # Memory and UB checks: 2 x 30000 ticks of random play on the SDL-free
 # build. Built with Apple's clang in a clean environment because, on this
 # macOS, ASan binaries built inside the Nix environment hang at startup.
+# On Linux, `make sanitize SAN_ENV= SAN_CC=cc` uses the Nix shell's compiler.
 SAN := build/port-asan
 SAN_ENV := env -i HOME="$(HOME)" PATH=/usr/bin:/bin
+SAN_CC := /usr/bin/clang
 SAN_CFLAGS := -O1 -g -std=c99 -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
 sanitize: $(OUT)/assets.c
 	mkdir -p $(SAN) && cp $(OUT)/assets.c $(SAN)/assets.c
-	$(SAN_ENV) /usr/bin/make -s OUT=$(SAN) CC=/usr/bin/clang CFLAGS="$(SAN_CFLAGS)" $(SAN)/skifree-sim
+	$(SAN_ENV) $(MAKE) -s OUT=$(SAN) CC=$(SAN_CC) CFLAGS="$(SAN_CFLAGS)" $(SAN)/skifree-sim
 	$(SAN_ENV) tests/fuzz.sh $(SAN)/skifree-sim 42
 	$(SAN_ENV) tests/fuzz.sh $(SAN)/skifree-sim 7
 
