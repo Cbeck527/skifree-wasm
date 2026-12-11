@@ -21,8 +21,9 @@ jobs:
     defaults:
       run:
         # The flake pins every toolchain; enter its CI shell from the repository
-        # root, where its hook links the locked Node dependencies.
-        shell: nix --extra-experimental-features 'nix-command flakes' develop .#ci --command bash -euo pipefail {0}
+        # root, where its hook links the locked Node dependencies. GitHub splits
+        # this line on spaces without honoring quotes, so no argument has one.
+        shell: nix --extra-experimental-features nix-command --extra-experimental-features flakes develop .#ci --command bash -euo pipefail {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Does nothing when the runner image already has Nix.
@@ -51,7 +52,7 @@ jobs:
     runs-on: thumper-skifree-wasm
     defaults:
       run:
-        shell: nix --extra-experimental-features 'nix-command flakes' develop .#ci --command bash -euo pipefail {0}
+        shell: nix --extra-experimental-features nix-command --extra-experimental-features flakes develop .#ci --command bash -euo pipefail {0}
     env:
       ASTRO_TELEMETRY_DISABLED: "1"
       WRANGLER_SEND_METRICS: "false"
@@ -85,7 +86,8 @@ jobs:
         run: |
           docker run -d --name skifree-check -e PORT=8123 -p 127.0.0.1:8123:8123 skifree:ci
           trap 'docker logs skifree-check; docker rm -f skifree-check > /dev/null' EXIT
-          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8123/health
+          # Docker's port proxy resets connections until Node listens.
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8123/health
           test "$(docker exec skifree-check id -u)" = 1000
           docker stop --time 5 skifree-check
           test "$(docker inspect --format '{{.State.ExitCode}}' skifree-check)" = 0
